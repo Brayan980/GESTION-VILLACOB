@@ -1,0 +1,375 @@
+{
+  "info": {
+    "name": "VILLACOB - Pruebas API REST",
+    "description": "Colección de pruebas unitarias para el sistema de gestión de órdenes de trabajo de VILLACOB Rectificadora de Motores.\n\nCubre los 10 requisitos funcionales (RF01-RF10).\n\nPara ejecutar: primero iniciar el servidor con 'node server.js' en el puerto 3000.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Login exitoso (RF08)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"jefe\",\n  \"password\": \"1234\"\n}"
+        },
+        "url": {"raw": "http://localhost:3000/api/login", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "login"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Login exitoso retorna success true', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "});",
+              "pm.test('Retorna datos del usuario con rol', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.user.name).to.eql('Jorge Villacob');",
+              "    pm.expect(json.user.role).to.eql('jefe');",
+              "});",
+              "pm.test('No retorna la contraseña', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.user.password).to.be.undefined;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Login fallido - credenciales inválidas (RF08)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"wrong\"\n}"
+        },
+        "url": {"raw": "http://localhost:3000/api/login", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "login"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 401 (no autorizado)', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "pm.test('Retorna mensaje de error', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(false);",
+              "    pm.expect(json.message).to.eql('Usuario o contraseña incorrectos');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Crear orden de trabajo (RF01)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"client\": \"Pedro Sánchez\",\n  \"phone\": \"318 777 6655\",\n  \"email\": \"psanchez@correo.com\",\n  \"motorType\": \"Motor V6\",\n  \"motorRef\": \"Ford Duratec 3.0L\",\n  \"fuel\": \"Gasolina\",\n  \"service\": \"Rectificación completa de bloque por sobrecalentamiento\"\n}"
+        },
+        "url": {"raw": "http://localhost:3000/api/orders", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "orders"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 201 (creado)', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Orden creada con código único', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.order.id).to.match(/ORD-\\d{3}/);",
+              "});",
+              "pm.test('Estado inicial es en_recepcion', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.order.status).to.eql('en_recepcion');",
+              "});",
+              "pm.test('Técnico es null (sin asignar)', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.order.technicianId).to.be.null;",
+              "});",
+              "pm.test('Historial tiene registro inicial', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.order.history.length).to.eql(1);",
+              "    pm.expect(json.order.history[0].status).to.eql('en_recepcion');",
+              "});",
+              "// Guardar ID para pruebas siguientes",
+              "pm.collectionVariables.set('orderId', pm.response.json().order.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Obtener todas las órdenes con filtro (RF04)",
+      "request": {
+        "method": "GET",
+        "url": {"raw": "http://localhost:3000/api/orders?status=en_recepcion", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "orders"], "query": [{"key": "status", "value": "en_recepcion"}]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Retorna array de órdenes', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.orders).to.be.an('array');",
+              "});",
+              "pm.test('Todas las órdenes filtradas están en_recepcion', function () {",
+              "    var json = pm.response.json();",
+              "    json.orders.forEach(function(order) {",
+              "        pm.expect(order.status).to.eql('en_recepcion');",
+              "    });",
+              "});",
+              "pm.test('Campo total coincide con cantidad', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.total).to.eql(json.orders.length);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Asignar técnico a orden (RF02)",
+      "request": {
+        "method": "PUT",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"technicianId\": 3\n}"
+        },
+        "url": {"raw": "http://localhost:3000/api/orders/{{orderId}}/assign", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "orders", "{{orderId}}", "assign"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Técnico asignado correctamente', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.order.technicianId).to.eql(3);",
+              "});",
+              "pm.test('Estado cambió a asignada', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.order.status).to.eql('asignada');",
+              "});",
+              "pm.test('Historial actualizado', function () {",
+              "    var json = pm.response.json();",
+              "    var lastEntry = json.order.history[json.order.history.length - 1];",
+              "    pm.expect(lastEntry.status).to.eql('asignada');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Actualizar estado - avanzar a diagnóstico (RF06)",
+      "request": {
+        "method": "PUT",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"newStatus\": \"en_diagnostico\",\n  \"user\": \"Carlos Mendoza\"\n}"
+        },
+        "url": {"raw": "http://localhost:3000/api/orders/{{orderId}}/status", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "orders", "{{orderId}}", "status"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Estado actualizado a en_diagnostico', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.order.status).to.eql('en_diagnostico');",
+              "});",
+              "pm.test('Historial registra el cambio con usuario', function () {",
+              "    var json = pm.response.json();",
+              "    var last = json.order.history[json.order.history.length - 1];",
+              "    pm.expect(last.user).to.eql('Carlos Mendoza');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Actualizar estado - NO permite saltar pasos (RF06)",
+      "request": {
+        "method": "PUT",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"newStatus\": \"entregada\",\n  \"user\": \"Carlos Mendoza\"\n}"
+        },
+        "url": {"raw": "http://localhost:3000/api/orders/{{orderId}}/status", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "orders", "{{orderId}}", "status"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 400 (error de validación)', function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test('No permite saltar estados', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(false);",
+              "    pm.expect(json.message).to.include('Solo puede avanzar al siguiente estado');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Registrar diagnóstico (RF03)",
+      "request": {
+        "method": "PUT",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"diagnosis\": \"Bloque con fisura en camisa 3 por sobrecalentamiento. Cigüeñal con rayones en muñones de biela.\",\n  \"tests\": \"Prueba hidrostática de bloque. Medición de ovalamiento con alexómetro. Inspección de cigüeñal con magnaflux.\",\n  \"observations\": \"Se requiere encamisar cilindro 3 y rectificar cigüeñal a primera medida. Tiempo estimado: 5 días hábiles.\"\n}"
+        },
+        "url": {"raw": "http://localhost:3000/api/orders/ORD-001/diagnosis", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "orders", "ORD-001", "diagnosis"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Diagnóstico guardado correctamente', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.order.diagnosis).to.include('fisura');",
+              "});",
+              "pm.test('Pruebas registradas', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.order.tests).to.include('hidrostática');",
+              "});",
+              "pm.test('Observaciones almacenadas', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.order.observations).to.include('encamisar');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Crear usuario nuevo (RF09)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Roberto Jiménez\",\n  \"username\": \"roberto\",\n  \"password\": \"1234\",\n  \"role\": \"rectificador\"\n}"
+        },
+        "url": {"raw": "http://localhost:3000/api/users", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "users"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 201 (creado)', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Usuario creado exitosamente', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    var reqBody = JSON.parse(pm.request.body.raw);",
+              "    pm.expect(json.user.name).to.eql(reqBody.name);",
+              "    pm.expect(json.user.role).to.eql(reqBody.role);",
+              "});",
+              "pm.test('No retorna contraseña en respuesta', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.user.password).to.be.undefined;",
+              "});",
+              "pm.test('Usuario está activo', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.user.active).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Registrar cliente nuevo (RF10)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"1007654321\",\n  \"name\": \"Fernando Ríos\",\n  \"phone\": \"312 444 5566\",\n  \"email\": \"frios@correo.com\"\n}"
+        },
+        "url": {"raw": "http://localhost:3000/api/clients", "protocol": "http", "host": ["localhost"], "port": "3000", "path": ["api", "clients"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code es 201 (creado)', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Cliente registrado exitosamente', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.client.name).to.be.a('string');",
+              "    pm.expect(json.client.name.length).to.be.above(0);",
+              "});",
+              "pm.test('Identificación almacenada', function () {",
+              "    var json = pm.response.json();",
+              "    var reqBody = JSON.parse(pm.request.body.raw);",
+              "    pm.expect(json.client.id).to.eql(reqBody.id);",
+              "});",
+              "pm.test('Datos de contacto completos', function () {",
+              "    var json = pm.response.json();",
+              "    var reqBody = JSON.parse(pm.request.body.raw);",
+              "    pm.expect(json.client.phone).to.eql(reqBody.phone);",
+              "    pm.expect(json.client.email).to.eql(reqBody.email);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "orderId",
+      "value": "ORD-003"
+    }
+  ]
+}

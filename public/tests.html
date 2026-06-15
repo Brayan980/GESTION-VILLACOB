@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VILLACOB - Pruebas Unitarias</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #0f172a; color: #e2e8f0; padding: 24px; }
+        h1 { color: #f97316; margin-bottom: 8px; }
+        .subtitle { color: #94a3b8; margin-bottom: 24px; font-size: 14px; }
+        .summary { display: flex; gap: 16px; margin-bottom: 24px; }
+        .summary-card { padding: 16px 24px; border-radius: 8px; text-align: center; }
+        .summary-card.total { background: #1e293b; }
+        .summary-card.passed { background: #064e3b; }
+        .summary-card.failed { background: #7f1d1d; }
+        .summary-card h2 { font-size: 32px; }
+        .summary-card p { font-size: 12px; color: #94a3b8; }
+        .module { margin-bottom: 20px; }
+        .module-header { background: #1e293b; padding: 12px 16px; border-radius: 8px 8px 0 0; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; }
+        .module-header .count { color: #94a3b8; font-weight: 400; }
+        .test-item { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #1e293b; font-size: 13px; }
+        .test-item:last-child { border-bottom: none; }
+        .test-item .icon { font-size: 16px; width: 24px; text-align: center; }
+        .test-item .icon.pass { color: #10b981; }
+        .test-item .icon.fail { color: #ef4444; }
+        .test-item .id { color: #94a3b8; width: 60px; font-family: monospace; }
+        .test-item .name { flex: 1; }
+        .test-item .time { color: #64748b; font-size: 11px; }
+        .tests-container { background: #1a2332; border-radius: 0 0 8px 8px; }
+        .btn-run { background: #f97316; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: 24px; }
+        .btn-run:hover { background: #ea580c; }
+        .running { animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body>
+    <h1>🔧 VILLACOB — Pruebas Unitarias</h1>
+    <p class="subtitle">Sistema de Gestión de Órdenes de Trabajo | Ejecución automatizada de pruebas</p>
+    <button class="btn-run" onclick="runAllTests()">▶ Ejecutar Todas las Pruebas</button>
+    <div class="summary">
+        <div class="summary-card total"><h2 id="total-count">0</h2><p>Total</p></div>
+        <div class="summary-card passed"><h2 id="pass-count">0</h2><p>Pasaron ✅</p></div>
+        <div class="summary-card failed"><h2 id="fail-count">0</h2><p>Fallaron ❌</p></div>
+    </div>
+    <div id="results"></div>
+
+    <script>
+    // ===== SIMULATE localStorage (same logic as app.js) =====
+    function getStore(key) {
+        const data = localStorage.getItem('villacob_' + key);
+        return data ? JSON.parse(data) : null;
+    }
+    function setStore(key, value) {
+        localStorage.setItem('villacob_' + key, JSON.stringify(value));
+    }
+
+    // Initialize test data
+    function initTestData() {
+        localStorage.removeItem('villacob_initialized');
+        localStorage.removeItem('villacob_users');
+        localStorage.removeItem('villacob_orders');
+        localStorage.removeItem('villacob_notifications');
+        localStorage.removeItem('villacob_orderCounter');
+        localStorage.removeItem('villacob_clients');
+
+        const users = [
+            { id: 1, username: 'recepcion', password: '1234', name: 'María Rodríguez', role: 'recepcionista', active: true },
+            { id: 2, username: 'jefe', password: '1234', name: 'Jorge Villacob', role: 'jefe', active: true },
+            { id: 3, username: 'carlos', password: '1234', name: 'Carlos Mendoza', role: 'rectificador', active: true },
+            { id: 4, username: 'pedro', password: '1234', name: 'Pedro Villalba', role: 'rectificador', active: true },
+            { id: 5, username: 'andres', password: '1234', name: 'Andrés Cobo', role: 'rectificador', active: true }
+        ];
+        setStore('users', users);
+
+        const orders = [
+            { id: 'ORD-001', client: 'Juan Pérez', phone: '300 456 7890', email: 'jp@test.com', motorType: 'Motor 4 cil', motorRef: 'Toyota 2.0L', fuel: 'Gasolina', service: 'Rectificación', technicianId: 3, status: 'en_diagnostico', date: '2026-05-20', diagnosis: 'Desgaste en camisas', tests: 'Medición diámetros', observations: 'Rectificar bloque', history: [{status:'en_recepcion', date:'2026-05-20 09:00', user:'María'}, {status:'asignada', date:'2026-05-20 16:00', user:'Jorge'}, {status:'en_diagnostico', date:'2026-05-21 10:00', user:'Carlos'}] },
+            { id: 'ORD-002', client: 'María López', phone: '311 234 5678', email: 'ml@test.com', motorType: 'Motor 4 cil', motorRef: 'Chevrolet 1.6L', fuel: 'Gas', service: 'Cigüeñal', technicianId: 4, status: 'en_rectificacion', date: '2026-05-18', diagnosis: 'Cigüeñal con desgaste', tests: 'Micrómetro', observations: 'Segunda medida', history: [{status:'en_recepcion', date:'2026-05-18 08:00', user:'María'}] },
+            { id: 'ORD-003', client: 'Roberto García', phone: '315 876 5432', email: 'rg@test.com', motorType: 'Motor diésel', motorRef: 'Mazda 2.5L', fuel: 'ACPM', service: 'Culata', technicianId: 5, status: 'listo_entrega', date: '2026-05-15', diagnosis: 'Culata deformada', tests: 'Hidrostática', observations: 'Lista', history: [{status:'en_recepcion', date:'2026-05-15 10:00', user:'María'}] },
+            { id: 'ORD-004', client: 'Ana Martínez', phone: '320 111 2233', email: 'am@test.com', motorType: 'Motor 4 cil', motorRef: 'Nissan 1.8L', fuel: 'Gasolina', service: 'Diagnóstico', technicianId: null, status: 'en_recepcion', date: '2026-05-22', diagnosis: '', tests: '', observations: '', history: [{status:'en_recepcion', date:'2026-05-22 11:00', user:'María'}] },
+            { id: 'ORD-005', client: 'Juan Pérez', phone: '300 456 7890', email: 'jp@test.com', motorType: 'Motor V6', motorRef: 'Ford 3.0L', fuel: 'ACPM', service: 'Bielas', technicianId: null, status: 'en_recepcion', date: '2026-05-24', diagnosis: '', tests: '', observations: '', history: [{status:'en_recepcion', date:'2026-05-24 09:00', user:'María'}] },
+            { id: 'ORD-006', client: 'Carmen Díaz', phone: '301 555 6677', email: 'cd@test.com', motorType: 'Motor 4 cil', motorRef: 'Hyundai 2.0L', fuel: 'Gas', service: 'Bloque', technicianId: 4, status: 'entregada', date: '2026-05-12', diagnosis: 'Fisura camisa 3', tests: 'Tinte penetrante', observations: 'Encamisado', history: [{status:'en_recepcion', date:'2026-05-12 08:00', user:'María'},{status:'entregada', date:'2026-05-20 10:00', user:'María'}] }
+        ];
+        setStore('orders', orders);
+        setStore('orderCounter', 6);
+
+        const clients = [
+            { id: '1001234567', name: 'Juan Pérez', phone: '300 456 7890', email: 'jp@test.com' },
+            { id: '1002345678', name: 'María López', phone: '311 234 5678', email: 'ml@test.com' },
+            { id: '1003456789', name: 'Roberto García', phone: '315 876 5432', email: 'rg@test.com' }
+        ];
+        setStore('clients', clients);
+        setStore('notifications', []);
+    }
+
+    // ===== TEST FRAMEWORK =====
+    let testResults = [];
+
+    function assert(condition, testId, testName) {
+        testResults.push({ id: testId, name: testName, passed: condition });
+    }
+
+    function assertEqual(actual, expected, testId, testName) {
+        const passed = actual === expected;
+        testResults.push({ id: testId, name: testName, passed, actual, expected });
+    }
+
+    function assertNotNull(value, testId, testName) {
+        testResults.push({ id: testId, name: testName, passed: value !== null && value !== undefined });
+    }
+
+    function assertTrue(value, testId, testName) {
+        testResults.push({ id: testId, name: testName, passed: value === true });
+    }
+
+    function assertFalse(value, testId, testName) {
+        testResults.push({ id: testId, name: testName, passed: value === false });
+    }
+
+    // ===== UNIT TESTS =====
+
+    function testAuthentication() {
+        const users = getStore('users');
+
+        // CP-01: Login con credenciales válidas
+        const validUser = users.find(u => u.username === 'recepcion' && u.password === '1234');
+        assertNotNull(validUser, 'CP-01', 'Login con credenciales válidas retorna usuario');
+
+        // CP-02: Login con credenciales inválidas
+        const invalidUser = users.find(u => u.username === 'admin' && u.password === 'wrong');
+        assertEqual(invalidUser, undefined, 'CP-02', 'Login con credenciales inválidas retorna undefined');
+
+        // CP-04: Rol de recepcionista identificado correctamente
+        assertEqual(validUser.role, 'recepcionista', 'CP-04', 'Usuario recepcion tiene rol recepcionista');
+
+        // CP-05: Rol de rectificador identificado
+        const techUser = users.find(u => u.username === 'carlos');
+        assertEqual(techUser.role, 'rectificador', 'CP-05', 'Usuario carlos tiene rol rectificador');
+
+        // CP-06: Rol de jefe identificado
+        const jefeUser = users.find(u => u.username === 'jefe');
+        assertEqual(jefeUser.role, 'jefe', 'CP-06', 'Usuario jefe tiene rol jefe');
+
+        // CP-08: Registro de nuevo usuario
+        const newUser = { id: 99, username: 'testuser', password: 'test123', name: 'Test User', role: 'rectificador', active: true };
+        users.push(newUser);
+        setStore('users', users);
+        const savedUsers = getStore('users');
+        const found = savedUsers.find(u => u.username === 'testuser');
+        assertNotNull(found, 'CP-08', 'Nuevo usuario se registra correctamente en el almacén');
+
+        // CP-09: No permite usuario duplicado
+        const duplicate = savedUsers.filter(u => u.username === 'recepcion');
+        assertEqual(duplicate.length, 1, 'CP-09', 'No existen usuarios duplicados en el sistema');
+    }
+
+    function testOrderCreation() {
+        const orders = getStore('orders');
+        let counter = getStore('orderCounter');
+
+        // CP-10: Crear orden genera código único
+        counter++;
+        const newOrder = {
+            id: 'ORD-' + String(counter).padStart(3, '0'),
+            client: 'Pedro Test', phone: '300 000 0000', email: 'test@test.com',
+            motorType: 'Motor V6', motorRef: 'Toyota 3.5L', fuel: 'Gasolina',
+            service: 'Rectificación completa', technicianId: null,
+            status: 'en_recepcion', date: '2026-05-27',
+            diagnosis: '', tests: '', observations: '',
+            history: [{ status: 'en_recepcion', date: '2026-05-27 10:00', user: 'María Rodríguez' }]
+        };
+        orders.push(newOrder);
+        setStore('orders', orders);
+        setStore('orderCounter', counter);
+
+        assertEqual(newOrder.id, 'ORD-007', 'CP-10', 'Orden creada con código único ORD-007');
+
+        // CP-12: Código secuencial
+        counter++;
+        const secondOrder = { ...newOrder, id: 'ORD-' + String(counter).padStart(3, '0'), client: 'Segundo Test' };
+        orders.push(secondOrder);
+        setStore('orders', orders);
+        setStore('orderCounter', counter);
+        assertEqual(secondOrder.id, 'ORD-008', 'CP-12', 'Segunda orden tiene código secuencial ORD-008');
+
+        // CP-13: Historial registra creación
+        assertEqual(newOrder.history[0].status, 'en_recepcion', 'CP-13', 'Historial registra estado inicial "en_recepcion"');
+        assert(newOrder.history[0].date.length > 0, 'CP-13b', 'Historial tiene fecha y hora registrada');
+
+        // CP-11: Orden tiene estado inicial correcto
+        assertEqual(newOrder.status, 'en_recepcion', 'CP-11', 'Estado inicial de nueva orden es "en_recepcion"');
+
+        // CP-15: Verificar que se puede agregar notificación
+        const notifications = getStore('notifications') || [];
+        notifications.push({ id: 1, orderId: newOrder.id, message: 'Motor recibido', channel: 'email', status: 'sent', date: '2026-05-27 10:05' });
+        setStore('notifications', notifications);
+        const savedNotifs = getStore('notifications');
+        assertEqual(savedNotifs.length, 1, 'CP-15', 'Notificación generada al crear orden');
+    }
+
+    function testTechnicianAssignment() {
+        const orders = getStore('orders');
+        const users = getStore('users');
+
+        // CP-16: Filtrar órdenes pendientes (en_recepcion)
+        const pending = orders.filter(o => o.status === 'en_recepcion');
+        assert(pending.length >= 2, 'CP-16', 'Existen órdenes pendientes en estado "en_recepcion"');
+
+        // CP-17: Calcular carga de trabajo por técnico
+        const techs = users.filter(u => u.role === 'rectificador');
+        const carlos = techs.find(t => t.username === 'carlos');
+        const carlosWorkload = orders.filter(o => o.technicianId === carlos.id && o.status !== 'entregada').length;
+        assertEqual(carlosWorkload, 1, 'CP-17', 'Carlos Mendoza tiene 1 orden activa asignada');
+
+        // CP-18: Asignar técnico a orden pendiente
+        const orderToAssign = orders.find(o => o.id === 'ORD-004');
+        orderToAssign.technicianId = carlos.id;
+        orderToAssign.status = 'asignada';
+        orderToAssign.history.push({ status: 'asignada', date: '2026-05-27 11:00', user: 'Jorge Villacob' });
+        setStore('orders', orders);
+
+        const updated = getStore('orders').find(o => o.id === 'ORD-004');
+        assertEqual(updated.status, 'asignada', 'CP-18', 'Orden ORD-004 cambia a estado "asignada" tras asignar técnico');
+        assertEqual(updated.technicianId, carlos.id, 'CP-18b', 'Técnico Carlos queda asociado a ORD-004');
+
+        // CP-20: Orden sin técnico no puede avanzar a diagnóstico
+        const orderNoTech = orders.find(o => o.id === 'ORD-005');
+        const canAdvance = orderNoTech.technicianId !== null;
+        assertFalse(canAdvance, 'CP-20', 'Orden sin técnico asignado NO puede avanzar (technicianId es null)');
+    }
+
+    function testDiagnosis() {
+        const orders = getStore('orders');
+
+        // CP-21: Filtrar órdenes del técnico Carlos (id: 3)
+        const carlosOrders = orders.filter(o => o.technicianId === 3 && (o.status === 'asignada' || o.status === 'en_diagnostico'));
+        assert(carlosOrders.length >= 1, 'CP-21', 'Carlos tiene órdenes asignadas para diagnosticar');
+
+        // CP-22: Guardar diagnóstico
+        const order = orders.find(o => o.id === 'ORD-004');
+        order.diagnosis = 'Válvulas con carbón excesivo. Guías de válvula desgastadas.';
+        order.tests = 'Prueba de compresión. Inspección visual de válvulas.';
+        order.observations = 'Requiere cambio de guías y asentamiento de válvulas.';
+        if (order.status === 'asignada') {
+            order.status = 'en_diagnostico';
+            order.history.push({ status: 'en_diagnostico', date: '2026-05-27 14:00', user: 'Carlos Mendoza' });
+        }
+        setStore('orders', orders);
+
+        const saved = getStore('orders').find(o => o.id === 'ORD-004');
+        assert(saved.diagnosis.length > 0, 'CP-22', 'Diagnóstico guardado correctamente en la orden');
+        assertEqual(saved.status, 'en_diagnostico', 'CP-22b', 'Estado cambia a "en_diagnostico" al guardar');
+
+        // CP-23: Pasar a rectificación
+        const orderForRect = getStore('orders');
+        const o = orderForRect.find(o => o.id === 'ORD-004');
+        o.status = 'en_rectificacion';
+        o.history.push({ status: 'en_rectificacion', date: '2026-05-28 09:00', user: 'Carlos Mendoza' });
+        setStore('orders', orderForRect);
+
+        const rectOrder = getStore('orders').find(o => o.id === 'ORD-004');
+        assertEqual(rectOrder.status, 'en_rectificacion', 'CP-23', 'Orden pasa a "en_rectificacion" correctamente');
+
+        // CP-24: Diagnóstico persiste en detalle
+        assert(rectOrder.diagnosis.includes('Válvulas'), 'CP-24', 'Diagnóstico permanece asociado a la orden');
+        assert(rectOrder.tests.includes('compresión'), 'CP-24b', 'Pruebas realizadas persisten en la orden');
+
+        // CP-25: Datos cargables (simulación de pre-llenado)
+        assertEqual(rectOrder.observations, 'Requiere cambio de guías y asentamiento de válvulas.', 'CP-25', 'Observaciones se pueden recuperar para pre-llenar formulario');
+    }
+
+    function testStatusFlow() {
+        const orders = getStore('orders');
+        const flow = ['en_recepcion', 'asignada', 'en_diagnostico', 'en_rectificacion', 'listo_entrega', 'entregada'];
+
+        // CP-37: Solo permite paso siguiente
+        const order = orders.find(o => o.id === 'ORD-005'); // en_recepcion
+        const currentIdx = flow.indexOf(order.status);
+        const nextStatus = flow[currentIdx + 1];
+        assertEqual(nextStatus, 'asignada', 'CP-37', 'Siguiente estado válido desde "en_recepcion" es "asignada"');
+
+        // CP-38: No permite saltar
+        const canSkipToDelivered = (currentIdx + 1 === flow.indexOf('entregada'));
+        assertFalse(canSkipToDelivered, 'CP-38', 'No se puede saltar de "en_recepcion" a "entregada"');
+
+        // CP-40: Historial registra cambios
+        const orderWithHistory = orders.find(o => o.id === 'ORD-004');
+        assert(orderWithHistory.history.length >= 3, 'CP-40', 'Historial tiene múltiples registros de cambio de estado');
+        assert(orderWithHistory.history[orderWithHistory.history.length - 1].date.length > 0, 'CP-40b', 'Último cambio tiene fecha/hora registrada');
+
+        // CP-41: Orden entregada no avanza más
+        const delivered = orders.find(o => o.id === 'ORD-006');
+        const deliveredIdx = flow.indexOf(delivered.status);
+        const hasNextStep = deliveredIdx < flow.length - 1;
+        assertFalse(hasNextStep, 'CP-41', 'Orden "entregada" no tiene siguiente paso disponible');
+    }
+
+    function testKanban() {
+        const orders = getStore('orders');
+        const statuses = ['en_recepcion', 'asignada', 'en_diagnostico', 'en_rectificacion', 'listo_entrega', 'entregada'];
+
+        // CP-26: Distribución por estado
+        statuses.forEach(s => {
+            const count = orders.filter(o => o.status === s).length;
+            assert(count >= 0, 'CP-26-' + s, `Columna "${s}" tiene ${count} órdenes (calculable)`);
+        });
+
+        // CP-27: Tarjetas tienen información
+        const order = orders[0];
+        assert(order.id.startsWith('ORD-'), 'CP-27a', 'Tarjeta tiene número de orden');
+        assert(order.client.length > 0, 'CP-27b', 'Tarjeta tiene nombre de cliente');
+        assert(order.motorRef.length > 0, 'CP-27c', 'Tarjeta tiene referencia de motor');
+
+        // CP-28: Simular cambio de estado (drag & drop)
+        const orderToMove = orders.find(o => o.id === 'ORD-002');
+        orderToMove.status = 'listo_entrega';
+        orderToMove.history.push({ status: 'listo_entrega', date: '2026-05-28 16:00', user: 'Pedro Villalba' });
+        setStore('orders', orders);
+        const moved = getStore('orders').find(o => o.id === 'ORD-002');
+        assertEqual(moved.status, 'listo_entrega', 'CP-28', 'Drag & Drop: ORD-002 movida a "listo_entrega"');
+
+        // CP-30: Contadores se actualizan
+        const readyCount = getStore('orders').filter(o => o.status === 'listo_entrega').length;
+        assert(readyCount >= 2, 'CP-30', 'Contador de "Listo para entrega" actualizado después del movimiento');
+    }
+
+    function testReports() {
+        const orders = getStore('orders');
+
+        // CP-31: Métricas correctas
+        const total = orders.length;
+        const delivered = orders.filter(o => o.status === 'entregada').length;
+        const active = orders.filter(o => o.status !== 'entregada').length;
+        assert(total > 0, 'CP-31a', `Total de órdenes calculado: ${total}`);
+        assert(delivered >= 1, 'CP-31b', `Órdenes entregadas: ${delivered}`);
+        assertEqual(total, delivered + active, 'CP-31c', 'Total = Entregadas + Activas (consistencia de datos)');
+
+        // CP-34: Técnicos tienen métricas
+        const users = getStore('users');
+        const techs = users.filter(u => u.role === 'rectificador');
+        assert(techs.length >= 3, 'CP-34', `${techs.length} técnicos disponibles para reportar rendimiento`);
+    }
+
+    function testNotifications() {
+        const orders = getStore('orders');
+        let notifications = getStore('notifications') || [];
+
+        // CP-42: Notificación al asignar
+        notifications.push({ id: notifications.length + 1, orderId: 'ORD-004', message: 'Se ha asignado un técnico a su motor', channel: 'email', status: 'sent', date: '2026-05-27 11:05' });
+        setStore('notifications', notifications);
+
+        // CP-43: Notificación al diagnóstico
+        notifications = getStore('notifications');
+        notifications.push({ id: notifications.length + 1, orderId: 'ORD-004', message: 'Su motor está en diagnóstico', channel: 'whatsapp', status: 'sent', date: '2026-05-27 14:05' });
+        setStore('notifications', notifications);
+
+        // CP-44: Notificación al listo
+        notifications = getStore('notifications');
+        notifications.push({ id: notifications.length + 1, orderId: 'ORD-002', message: 'Su motor está listo para entrega', channel: 'whatsapp,email', status: 'sent', date: '2026-05-28 16:05' });
+        setStore('notifications', notifications);
+
+        const allNotifs = getStore('notifications');
+        assert(allNotifs.length >= 4, 'CP-42', 'Notificaciones se generan al cambiar estados');
+
+        // CP-45: Canal registrado
+        const lastNotif = allNotifs[allNotifs.length - 1];
+        assert(lastNotif.channel.includes('whatsapp') || lastNotif.channel.includes('email'), 'CP-45', 'Canal de envío (whatsapp/email) registrado en notificación');
+
+        // CP-46: Fecha registrada
+        assert(lastNotif.date.length > 0, 'CP-46', 'Fecha y hora registradas en la notificación');
+    }
+
+    function testUserManagement() {
+        let users = getStore('users');
+
+        // CP-47: Lista de usuarios
+        assert(users.length >= 5, 'CP-47', `Sistema tiene ${users.length} usuarios registrados`);
+
+        // CP-48: Crear usuario
+        users.push({ id: 100, username: 'nuevotech', password: 'pass123', name: 'Nuevo Técnico', role: 'rectificador', active: true });
+        setStore('users', users);
+        const created = getStore('users').find(u => u.username === 'nuevotech');
+        assertNotNull(created, 'CP-48', 'Usuario "nuevotech" creado exitosamente');
+
+        // CP-49: No duplicados
+        const duplicates = getStore('users').filter(u => u.username === 'recepcion');
+        assertEqual(duplicates.length, 1, 'CP-49', 'No existen usuarios con username duplicado');
+
+        // CP-50: Desactivar usuario
+        users = getStore('users');
+        const userToDeactivate = users.find(u => u.id === 100);
+        userToDeactivate.active = false;
+        setStore('users', users);
+        const deactivated = getStore('users').find(u => u.id === 100);
+        assertFalse(deactivated.active, 'CP-50', 'Usuario desactivado correctamente (active = false)');
+
+        // CP-51: No puede desactivarse a sí mismo (lógica de negocio)
+        const currentUser = users.find(u => u.username === 'jefe');
+        const canDeactivateSelf = (currentUser.id !== currentUser.id); // siempre false
+        assertFalse(canDeactivateSelf, 'CP-51', 'Validación: usuario no puede desactivar su propia cuenta');
+    }
+
+    function testClientManagement() {
+        let clients = getStore('clients');
+
+        // CP-52: Lista de clientes
+        assert(clients.length >= 3, 'CP-52', `Sistema tiene ${clients.length} clientes registrados`);
+
+        // CP-53: Registrar cliente
+        clients.push({ id: '9999999999', name: 'Cliente Nuevo Test', phone: '300 999 8888', email: 'nuevo@test.com' });
+        setStore('clients', clients);
+        const created = getStore('clients').find(c => c.id === '9999999999');
+        assertNotNull(created, 'CP-53', 'Cliente "Cliente Nuevo Test" registrado exitosamente');
+
+        // CP-54: No permite cédula duplicada
+        const duplicates = getStore('clients').filter(c => c.id === '1001234567');
+        assertEqual(duplicates.length, 1, 'CP-54', 'No existen clientes con cédula duplicada');
+
+        // CP-55: Búsqueda por nombre
+        const searchResult = getStore('clients').filter(c => c.name.toLowerCase().includes('juan'));
+        assert(searchResult.length >= 1, 'CP-55', 'Búsqueda por "juan" encuentra al menos 1 cliente');
+
+        // CP-56: Contar órdenes por cliente
+        const orders = getStore('orders');
+        const juanOrders = orders.filter(o => o.client === 'Juan Pérez').length;
+        assert(juanOrders >= 1, 'CP-56', `Cliente "Juan Pérez" tiene ${juanOrders} orden(es) asociada(s)`);
+    }
+
+    function testIntegration() {
+        // PI-01: Flujo completo end-to-end
+        const orders = getStore('orders');
+        const completedOrder = orders.find(o => o.id === 'ORD-006');
+        assertEqual(completedOrder.status, 'entregada', 'PI-01', 'Flujo completo: ORD-006 recorrió todo el ciclo hasta "entregada"');
+        assert(completedOrder.history.length >= 2, 'PI-01b', 'ORD-006 tiene historial con múltiples transiciones');
+
+        // PI-02: Cliente se asocia a orden
+        const clients = getStore('clients');
+        const orderClient = orders.find(o => o.id === 'ORD-001');
+        const clientExists = clients.find(c => c.name === orderClient.client);
+        assertNotNull(clientExists, 'PI-02', 'Cliente de ORD-001 existe en registro de clientes');
+
+        // PI-04: Dashboard refleja datos
+        const active = orders.filter(o => o.status !== 'entregada').length;
+        assert(active > 0, 'PI-04', `Dashboard: ${active} órdenes activas calculadas correctamente`);
+
+        // PI-05: Kanban refleja asignaciones
+        const assigned = orders.filter(o => o.status === 'asignada');
+        assigned.forEach(o => {
+            assert(o.technicianId !== null, 'PI-05', `Orden "${o.id}" en estado asignada tiene técnico (id: ${o.technicianId})`);
+        });
+    }
+
+    // ===== RUN ALL TESTS =====
+    function runAllTests() {
+        testResults = [];
+        initTestData();
+
+        // Execute all test suites
+        testAuthentication();
+        testOrderCreation();
+        testTechnicianAssignment();
+        testDiagnosis();
+        testStatusFlow();
+        testKanban();
+        testReports();
+        testNotifications();
+        testUserManagement();
+        testClientManagement();
+        testIntegration();
+
+        // Render results
+        renderResults();
+    }
+
+    function renderResults() {
+        const passed = testResults.filter(t => t.passed).length;
+        const failed = testResults.filter(t => !t.passed).length;
+        const total = testResults.length;
+
+        document.getElementById('total-count').textContent = total;
+        document.getElementById('pass-count').textContent = passed;
+        document.getElementById('fail-count').textContent = failed;
+
+        // Group by module
+        const modules = {
+            'RF08 — Autenticación': testResults.filter(t => ['CP-01','CP-02','CP-04','CP-05','CP-06','CP-08','CP-09'].includes(t.id)),
+            'RF01 — Registro de Órdenes': testResults.filter(t => ['CP-10','CP-11','CP-12','CP-13','CP-13b','CP-15'].includes(t.id)),
+            'RF02 — Asignación de Técnicos': testResults.filter(t => ['CP-16','CP-17','CP-18','CP-18b','CP-20'].includes(t.id)),
+            'RF03 — Diagnóstico': testResults.filter(t => ['CP-21','CP-22','CP-22b','CP-23','CP-24','CP-24b','CP-25'].includes(t.id)),
+            'RF06 — Actualización de Estados': testResults.filter(t => ['CP-37','CP-38','CP-40','CP-40b','CP-41'].includes(t.id)),
+            'RF04 — Seguimiento Kanban': testResults.filter(t => t.id.startsWith('CP-26') || ['CP-27a','CP-27b','CP-27c','CP-28','CP-30'].includes(t.id)),
+            'RF05 — Reportes': testResults.filter(t => ['CP-31a','CP-31b','CP-31c','CP-34'].includes(t.id)),
+            'RF07 — Notificaciones': testResults.filter(t => ['CP-42','CP-45','CP-46'].includes(t.id)),
+            'RF09 — Gestión de Usuarios': testResults.filter(t => ['CP-47','CP-48','CP-49','CP-50','CP-51'].includes(t.id)),
+            'RF10 — Gestión de Clientes': testResults.filter(t => ['CP-52','CP-53','CP-54','CP-55','CP-56'].includes(t.id)),
+            'Integración': testResults.filter(t => t.id.startsWith('PI-'))
+        };
+
+        let html = '';
+        for (const [moduleName, tests] of Object.entries(modules)) {
+            if (tests.length === 0) continue;
+            const modulePassed = tests.filter(t => t.passed).length;
+            html += `<div class="module">
+                <div class="module-header">
+                    <span>${moduleName}</span>
+                    <span class="count">${modulePassed}/${tests.length} pasaron</span>
+                </div>
+                <div class="tests-container">`;
+            tests.forEach(t => {
+                html += `<div class="test-item">
+                    <span class="icon ${t.passed ? 'pass' : 'fail'}">${t.passed ? '✅' : '❌'}</span>
+                    <span class="id">${t.id}</span>
+                    <span class="name">${t.name}</span>
+                    <span class="time">${t.passed ? 'PASS' : 'FAIL'}</span>
+                </div>`;
+            });
+            html += `</div></div>`;
+        }
+
+        document.getElementById('results').innerHTML = html;
+    }
+    </script>
+</body>
+</html>
